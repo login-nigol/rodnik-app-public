@@ -1,0 +1,36 @@
+
+services:
+  postgres:
+    image: postgres:16                    # официальный образ PostgreSQL версии 16
+    container_name: rodnik-auth-db        # имя контейнера
+    environment:
+      POSTGRES_DB: rodnik_auth            # имя базы данных
+      POSTGRES_USER: YOUR_DB_USER             # пользователь
+      POSTGRES_PASSWORD: YOUR_DB_PASSWORD         # пароль (в проде — через .env файл)
+    ports:
+      - "5444:5432"                       # проброс порта хост:контейнер
+    volumes:
+      - rodnik_auth_data:/var/lib/postgresql/data  # персистентное хранилище данных
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d rodnik_auth"]  # проверка готовности БД
+      interval: 10s                       # проверять каждые 10 секунд
+      timeout: 5s                         # таймаут проверки
+      retries: 5                          # количество попыток до unhealthy
+
+  auth-service:
+    build: .
+    container_name: rodnik-auth-service
+    ports:
+      - "8082:8081"
+    environment:
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres:5432/rodnik_auth
+      - SPRING_DATASOURCE_PASSWORD=YOUR_DB_PASSWORD
+      - SPRING_DATASOURCE_PASSWORD=YOUR_DB_PASSWORD
+      - JWT_SECRET=YOUR_JWT_SECRET
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  rodnik_auth_data:                       # именованный том — данные живут между перезапусками
